@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>漢字確認ドリル</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #f5f0e8;
+  --surface: #fffef9;
+  --ink: #1c1c2e;
+  --red: #c0392b;
+  --red-light: #fdf0ef;
+  --blue: #2563a8;
+  --green: #1a7a4a;
+  --green-light: #eafaf1;
+  --muted: #8a8a9a;
+  --border: #d8d0c0;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+body {
+  font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  min-height: 100dvh;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ── TOPBAR ── */
+.topbar {
+  background: var(--ink); color: #fff;
+  padding: calc(var(--safe-top) + 10px) 16px 10px;
+  display: flex; align-items: center;
+  position: sticky; top: 0; z-index: 20;
+}
+.topbar-title { font-size: 15px; font-weight: bold; flex: 1; text-align: center; letter-spacing: .05em; }
+.topbar-prog  { font-size: 13px; background: rgba(255,255,255,.15); border-radius: 20px; padding: 3px 10px; }
+.topbar-home  { background: rgba(255,255,255,.18); border: none; color: #fff; border-radius: 8px;
+                padding: 4px 10px; font-size: 16px; cursor: pointer; -webkit-appearance: none; min-height: 36px; }
+.prog-wrap { height: 4px; background: #ddd; }
+.prog-fill { height: 100%; background: var(--red); transition: width .4s; }
+
+/* ── ホーム画面 ── */
+#home-screen {
+  display: flex; flex-direction: column; align-items: center;
+  min-height: 100dvh; gap: 0;
+  padding: calc(var(--safe-top) + 32px) 20px calc(var(--safe-bottom) + 32px);
+  overflow-y: auto; -webkit-overflow-scrolling: touch;
+}
+.home-title { font-size: 26px; font-weight: bold; color: var(--red); text-align: center; line-height: 1.5; margin-bottom: 4px; }
+.home-sub   { font-size: 14px; color: var(--muted); text-align: center; margin-bottom: 20px; }
+
+/* モードグループ */
+.mode-group {
+  width: 100%; max-width: 400px;
+  background: var(--surface); border-radius: 16px;
+  box-shadow: 0 2px 12px rgba(0,0,0,.08);
+  overflow: hidden; margin-bottom: 14px;
+}
+.mode-group-header {
+  display: flex; align-items: center; gap: 10px;
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid #f0ede6;
+}
+.mode-icon { font-size: 28px; }
+.mode-name { font-size: 17px; font-weight: bold; }
+.mode-desc { font-size: 12px; color: var(--muted); line-height: 1.5; margin-top: 2px; }
+
+/* 順番・シャッフルボタン行 */
+.order-row {
+  display: flex; gap: 0;
+}
+.order-btn {
+  flex: 1; min-height: 48px; border: none; background: none;
+  font-size: 14px; font-weight: bold; color: var(--blue);
+  cursor: pointer; -webkit-appearance: none; font-family: inherit;
+  border-top: 1px solid #f0ede6;
+  transition: background .15s;
+}
+.order-btn:first-child { border-right: 1px solid #f0ede6; }
+.order-btn:active { background: var(--red-light); color: var(--red); }
+
+/* 解き直しグループ */
+.retry-group {
+  width: 100%; max-width: 400px;
+  background: var(--surface); border-radius: 16px;
+  box-shadow: 0 2px 12px rgba(0,0,0,.08);
+  overflow: hidden; margin-bottom: 14px;
+  opacity: .45; pointer-events: none;
+}
+.retry-group.has-wrong { opacity: 1; pointer-events: auto; }
+.retry-group-header {
+  display: flex; align-items: center; gap: 10px;
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid #f0ede6;
+}
+.retry-badge {
+  background: var(--red); color: #fff;
+  font-size: 12px; font-weight: bold;
+  border-radius: 20px; padding: 2px 8px; margin-left: auto;
+}
+
+/* ── 問題文 ── */
+.sentence-box {
+  margin: 12px 16px 8px;
+  background: var(--surface); border-radius: 14px;
+  padding: 12px 16px; box-shadow: 0 2px 8px rgba(0,0,0,.07);
+  font-size: 18px; line-height: 1.8; text-align: center;
+}
+.sentence-box .target { color: var(--red); font-weight: bold; border-bottom: 2px solid var(--red); }
+
+/* ── 読みモード専用 ── */
+#read-screen { display: none; }
+.read-body { padding: 0 16px 16px; }
+.read-hint { font-size: 13px; color: var(--muted); text-align: center; margin-bottom: 12px; }
+.answer-area {
+  background: var(--surface); border-radius: 14px;
+  padding: 16px; box-shadow: 0 1px 6px rgba(0,0,0,.06);
+  margin-bottom: 12px;
+}
+.answer-label { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+.answer-input {
+  width: 100%; font-size: 16px;
+  border: 2px solid var(--border); border-radius: 8px;
+  padding: 12px; outline: none; font-family: inherit;
+  -webkit-appearance: none; background: #fff; color: var(--ink);
+}
+.answer-input:focus { border-color: var(--red); }
+.read-btn-row { display: flex; gap: 10px; margin-top: 10px; }
+
+/* ── 手書きモード専用 ── */
+#write-screen { display: none; }
+.char-block {
+  display: flex; flex-direction: column; align-items: center;
+  padding: 0 16px; margin-bottom: 28px;
+}
+.kana-label {
+  font-size: 20px; font-weight: bold; color: var(--red);
+  letter-spacing: .08em; margin: 6px 0 8px;
+}
+.slot-wrap {
+  position: relative;
+  width: calc(100vw - 108px);
+  height: calc(100vw - 108px);
+  background: var(--surface); border-radius: 16px;
+  border: 3px solid var(--border); overflow: hidden; cursor: crosshair;
+  transition: border-color .2s, box-shadow .2s;
+}
+.slot-wrap.correct { border-color: var(--green); box-shadow: 0 0 0 4px rgba(26,122,74,.15); }
+.slot-wrap.wrong   { border-color: #e74c3c;      box-shadow: 0 0 0 4px rgba(231,76,60,.15); }
+.slot-wrap canvas  { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+.answer-overlay {
+  position: absolute; inset: 0; display: none;
+  align-items: center; justify-content: center;
+  font-size: 40vw; font-weight: bold; line-height: 1; pointer-events: none;
+}
+.answer-overlay.correct { display: flex; color: rgba(26,122,74,.15); }
+.answer-overlay.wrong   { display: flex; color: rgba(231,76,60,.15); }
+.slot-clr {
+  font-size: 14px; color: var(--muted); background: none;
+  border: 1.5px solid var(--border); border-radius: 8px;
+  padding: 5px 18px; min-height: 36px; margin-top: 8px;
+  cursor: pointer; -webkit-appearance: none;
+}
+.reading-area {
+  width: 100%; margin-top: 10px;
+  background: var(--surface); border-radius: 14px;
+  padding: 12px 14px; box-shadow: 0 2px 8px rgba(0,0,0,.06);
+}
+.reading-label { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+.reading-input {
+  width: 100%; font-size: 16px;
+  border: 2px solid var(--border); border-radius: 10px;
+  padding: 10px 14px; font-family: inherit;
+  background: #fff; color: var(--ink); outline: none; -webkit-appearance: none;
+}
+.reading-input:focus { border-color: var(--red); }
+.cand-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.cand-btn {
+  font-size: 28px; min-width: 56px; min-height: 56px; padding: 4px 12px;
+  border: 2px solid var(--border); border-radius: 10px; background: #fff;
+  cursor: pointer; -webkit-appearance: none; font-family: inherit; transition: .15s;
+}
+.cand-btn:active, .cand-btn.picked { background: var(--red-light); border-color: var(--red); }
+
+/* ── 共通：判定ボックス ── */
+.judge-box {
+  margin: 10px 16px 0; padding: 14px 16px; border-radius: 14px;
+  font-size: 17px; font-weight: bold; display: none;
+}
+.judge-box.correct { background: var(--green-light); color: var(--green); border: 1.5px solid #a9dfbf; }
+.judge-box.wrong   { background: #fdecea;            color: var(--red);   border: 1.5px solid #f5b7b1; }
+
+/* ── 共通：結果ボックス（読みモード） ── */
+.result-box { padding: 14px 16px; border-radius: 14px; font-size: 16px; display: none; }
+.result-box.correct { background: var(--green-light); color: var(--green); border: 1px solid #a9dfbf; }
+.result-box.wrong   { background: #fdecea;            color: var(--red);   border: 1px solid #f5b7b1; }
+
+/* ── ボタンエリア ── */
+.bottom-area {
+  position: sticky; bottom: 0;
+  padding: 12px 16px calc(var(--safe-bottom) + 12px);
+  background: linear-gradient(to top, var(--bg) 75%, transparent);
+  display: flex; gap: 10px; margin-top: 10px;
+}
+.btn {
+  flex: 1; min-height: 52px; border: none; border-radius: 12px;
+  font-size: 16px; font-weight: bold; cursor: pointer;
+  -webkit-appearance: none; font-family: inherit;
+}
+.btn-primary         { background: var(--ink);  color: #fff; }
+.btn-primary:disabled{ opacity: .5; }
+.btn-secondary       { background: #e8e4dc; color: var(--muted); font-weight: normal; }
+.btn-next            { background: var(--blue); color: #fff; display: none; }
+.btn-skip            { flex: 0 0 80px; background: #e8e4dc; color: var(--muted); font-weight: normal; }
+
+/* ── リザルト画面 ── */
+#res-screen {
+  display: none; flex-direction: column; align-items: center; justify-content: center;
+  min-height: 100dvh; gap: 20px;
+  padding: 40px 24px calc(var(--safe-bottom) + 40px);
+}
+#res-screen.on { display: flex; }
+.res-emoji { font-size: 56px; }
+.res-ttl   { font-size: 22px; font-weight: bold; }
+.res-score { font-size: 56px; font-weight: bold; color: var(--red); line-height: 1; }
+.res-score span { font-size: 18px; color: var(--muted); font-weight: normal; }
+.res-list {
+  width: 100%; max-width: 380px; background: var(--surface); border-radius: 14px;
+  overflow: hidden; max-height: 42vh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  box-shadow: 0 2px 12px rgba(0,0,0,.07);
+}
+.res-item { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid #f0ede6; }
+.res-item:last-child { border-bottom: none; }
+.res-mark  { font-size: 18px; width: 22px; flex-shrink: 0; }
+.res-info  { flex: 1; }
+.res-kanji { font-size: 17px; font-weight: bold; }
+.res-read  { font-size: 12px; color: var(--muted); }
+.res-user  { font-size: 14px; color: #e74c3c; text-decoration: line-through; }
+.res-btns  { display: flex; gap: 10px; width: 100%; max-width: 380px; }
+.btn-home {
+  flex: 1; min-height: 52px; border: none; border-radius: 14px;
+  background: var(--ink); color: #fff; font-size: 17px; font-weight: bold;
+  cursor: pointer; -webkit-appearance: none; font-family: inherit;
+}
+.btn-retry {
+  flex: 1; min-height: 52px; border: none; border-radius: 14px;
+  background: var(--blue); color: #fff; font-size: 17px; font-weight: bold;
+  cursor: pointer; -webkit-appearance: none; font-family: inherit;
+}
+.btn-retry-wrong {
+  flex: 1; min-height: 52px; border: none; border-radius: 14px;
+  background: var(--red); color: #fff; font-size: 16px; font-weight: bold;
+  cursor: pointer; -webkit-appearance: none; font-family: inherit;
+}
+.btn-retry-wrong:disabled { opacity: .4; cursor: default; }
+</style>
+</head>
+<body>
+
+<!-- ホーム -->
+<div id="home-screen">
+  <div class="home-title">漢字確認ドリル</div>
+  <div class="home-sub">「ニュースの見方を考えよう」</div>
+
+  <!-- 読み方モード -->
+  <div class="mode-group">
+    <div class="mode-group-header">
+      <div class="mode-icon">📖</div>
+      <div>
+        <div class="mode-name">読み方モード</div>
+        <div class="mode-desc">赤い漢字の読みをひらがなで入力する</div>
+      </div>
+    </div>
+    <div class="order-row">
+      <button class="order-btn" id="btn-read-order">順番通り</button>
+      <button class="order-btn" id="btn-read-shuffle">シャッフル 🔀</button>
+    </div>
+  </div>
+
+  <!-- 手書きモード -->
+  <div class="mode-group">
+    <div class="mode-group-header">
+      <div class="mode-icon">✍️</div>
+      <div>
+        <div class="mode-name">手書きモード</div>
+        <div class="mode-desc">赤いひらがなに対応する漢字を書いて選ぶ</div>
+      </div>
+    </div>
+    <div class="order-row">
+      <button class="order-btn" id="btn-write-order">順番通り</button>
+      <button class="order-btn" id="btn-write-shuffle">シャッフル 🔀</button>
+    </div>
+  </div>
+
+  <!-- 解き直しモード -->
+  <div class="mode-group retry-group" id="retry-group">
+    <div class="retry-group-header">
+      <div class="mode-icon">🔁</div>
+      <div>
+        <div class="mode-name">解き直しモード</div>
+        <div class="mode-desc">前回間違えた問題をもう一度解く</div>
+      </div>
+      <div class="retry-badge" id="retry-badge">0問</div>
+    </div>
+    <div class="order-row">
+      <button class="order-btn" id="btn-retry-order">順番通り</button>
+      <button class="order-btn" id="btn-retry-shuffle">シャッフル 🔀</button>
+    </div>
+  </div>
+</div>
+
+<!-- 読みモード -->
+<div id="read-screen">
+  <div class="topbar">
+    <button class="topbar-home" id="r-home">⌂</button>
+    <div class="topbar-title">📖 読み方モード</div>
+    <div class="topbar-prog" id="r-prog">1 / 20</div>
+  </div>
+  <div class="prog-wrap"><div class="prog-fill" id="r-prog-fill" style="width:0%"></div></div>
+  <div class="sentence-box" id="r-sentence"></div>
+  <div class="read-body">
+    <div class="read-hint" id="r-hint"></div>
+    <div class="answer-area">
+      <div class="answer-label">ひらがなで入力してください</div>
+      <input class="answer-input" id="r-input" type="text"
+             autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"
+             placeholder="よみをひらがなで…">
+      <div class="read-btn-row">
+        <button class="btn btn-secondary" id="r-skip">とばす</button>
+        <button class="btn btn-primary"   id="r-check">こたえる</button>
+      </div>
+    </div>
+    <div class="result-box" id="r-result"></div>
+    <div class="bottom-area" id="r-next-area" style="display:none;">
+      <button class="btn btn-next" id="r-next" style="display:block;flex:1;">次の問題 →</button>
+    </div>
+  </div>
+</div>
+
+<!-- 手書きモード -->
+<div id="write-screen">
+  <div class="topbar">
+    <button class="topbar-home" id="w-home">⌂</button>
+    <div class="topbar-title">✍️ 手書きモード</div>
+    <div class="topbar-prog" id="w-prog">1 / 20</div>
+  </div>
+  <div class="prog-wrap"><div class="prog-fill" id="w-prog-fill" style="width:0%"></div></div>
+  <div class="sentence-box" id="w-sentence"></div>
+  <div id="slots-list"></div>
+  <div class="judge-box" id="w-judge"></div>
+  <div class="bottom-area">
+    <button class="btn btn-skip"    id="w-skip">とばす</button>
+    <button class="btn btn-primary" id="w-action" disabled>✓ 判定する</button>
+    <button class="btn btn-next"    id="w-next">次へ →</button>
+  </div>
+</div>
+
+<!-- リザルト -->
+<div id="res-screen">
+  <div class="res-emoji" id="res-emoji">🎉</div>
+  <div class="res-ttl"   id="res-ttl">おつかれさま！</div>
+  <div class="res-score"><span id="res-num">0</span><span> / <span id="res-den">20</span>問正解</span></div>
+  <div class="res-list"  id="res-list"></div>
+  <div class="res-btns">
+    <button class="btn-home"  id="btn-home">ホームへ</button>
+    <button class="btn-retry" id="btn-retry">🔄 同じ問題を再挑戦</button>
+  </div>
+  <button class="btn-retry-wrong" id="btn-retry-wrong">❌ 間違えた問題をもう一度</button>
+</div>
+
+<script>
+(function () {
+'use strict';
+
+/* ══════════════════════════════════════════
+   問題データ（20問）
+   sentence: 【】で囲った部分が出題箇所
+   kanji:    正解の漢字
+   reading:  正解のよみ
+   kanas:    手書きモード用・1文字ごとのよみ
+══════════════════════════════════════════ */
+const QUESTIONS = [
+  { no: 1,  sentence:'【街頭】演説をする。',             kanji:'街頭',   reading:'がいとう',       kanas:['がい','とう'] },
+  { no: 2,  sentence:'【賛成】と反対。',                 kanji:'賛成',   reading:'さんせい',       kanas:['さん','せい'] },
+  { no: 3,  sentence:'音声を【編集】する。',             kanji:'編集',   reading:'へんしゅう',     kanas:['へん','しゅう'] },
+  { no: 4,  sentence:'番組を【収録】する。',             kanji:'収録',   reading:'しゅうろく',     kanas:['しゅう','ろく'] },
+  { no: 5,  sentence:'【原稿】を作る。',                 kanji:'原稿',   reading:'げんこう',       kanas:['げん','こう'] },
+  { no: 6,  sentence:'自ら【判断】する。',               kanji:'判断',   reading:'はんだん',       kanas:['はん','だん'] },
+  { no: 7,  sentence:'【渋谷】駅で降りる。',             kanji:'渋谷',   reading:'しぶや',         kanas:['しぶ','や'] },
+  { no: 8,  sentence:'【真面目】な対応。',               kanji:'真面目', reading:'まじめ',         kanas:['ま','じ','め'] },
+  { no: 9,  sentence:'【客観的】に見る。',               kanji:'客観的', reading:'きゃっかんてき', kanas:['きゃっ','かん','てき'] },
+  { no: 10, sentence:'テレビの【視聴者】。',             kanji:'視聴者', reading:'しちょうしゃ',   kanas:['し','ちょう','しゃ'] },
+  { no: 11, sentence:'卒業【制作】の発表。',             kanji:'制作',   reading:'せいさく',       kanas:['せい','さく'] },
+  { no: 12, sentence:'裁判における【紛争】。',           kanji:'紛争',   reading:'ふんそう',       kanas:['ふん','そう'] },
+  { no: 13, sentence:'【先輩】が指導する。',             kanji:'先輩',   reading:'せんぱい',       kanas:['せん','ぱい'] },
+  { no: 14, sentence:'【拡大】な資料を読む。',           kanji:'拡大',   reading:'かくだい',       kanas:['かく','だい'] },
+  { no: 15, sentence:'【誤解】を招く。',                 kanji:'誤解',   reading:'ごかい',         kanas:['ご','かい'] },
+  { no: 16, sentence:'【責任】を果たす。',               kanji:'責任',   reading:'せきにん',       kanas:['せき','にん'] },
+  { no: 17, sentence:'会議の【冒頭】からもめる。',       kanji:'冒頭',   reading:'ぼうとう',       kanas:['ぼう','とう'] },
+  { no: 18, sentence:'【誇張】された表現。',             kanji:'誇張',   reading:'こちょう',       kanas:['こ','ちょう'] },
+  { no: 19, sentence:'【誤認】を招く報道。',             kanji:'誤認',   reading:'ごにん',         kanas:['ご','にん'] },
+  { no: 20, sentence:'会議の【冒頭】でのポウトウ。',     kanji:'冒頭',   reading:'ぼうとう',       kanas:['ぼう','とう'] },
+];
+
+/* 手書きモード用辞書 */
+const KANA2KANJI = {
+  'がい':['街','外','害','蓋','涯','概'],
+  'とう':['頭','東','答','等','島','当','統','登','投','党','塔','討'],
+  'さん':['賛','三','山','参','散','算','産','酸'],
+  'せい':['成','制','政','正','生','声','星','静','整','税','製','誠'],
+  'へん':['編','変','返','片','偏','遍','篇','辺'],
+  'しゅう':['集','週','習','収','州','就','秋','終','衆','拾'],
+  'ろく':['録','六','陸'],
+  'げん':['原','言','現','元','減','源','厳'],
+  'こう':['稿','校','考','工','光','公','講','構','港','効','郊','交'],
+  'はん':['判','半','反','版','販','般','飯','範','繁'],
+  'だん':['断','段','男','団','暖','弾'],
+  'しぶ':['渋'],
+  'や':  ['谷','也','野','矢','夜','屋'],
+  'ま':  ['真','間','前','毎','枚','曲'],
+  'じ':  ['面','事','字','時','自','辞','示','地'],
+  'め':  ['目','芽','女','命','鳴','免'],
+  'きゃっ':['客'],
+  'かん':['観','間','官','感','漢','関','完','慣','換','館','環','管'],
+  'てき':['的','敵','適','滴'],
+  'し':  ['視','詩','死','始','市','師','思','試','志','私'],
+  'ちょう':['聴','長','調','張','朝','庁','町','超','頂','兆','徴'],
+  'しゃ':['者','社','車','写','捨','射','謝'],
+  'さく':['作','策','削','昨','索'],
+  'ふん':['紛','奮','雰','分'],
+  'そう':['争','総','創','操','想','草','送','層','蒼','騒'],
+  'せん':['先','千','線','選','専','鮮','戦','宣','泉'],
+  'ぱい':['輩','敗','拝'],
+  'かく':['拡','確','各','角','革','閣','格','核','獲'],
+  'だい':['大','代','第','題','台','帯','態','退'],
+  'ご':  ['誤','五','後','語','護','悟','呉'],
+  'かい':['解','会','界','戒','快','改','海','開','回','階','概'],
+  'せき':['責','席','石','赤','積','跡','惜','籍'],
+  'にん':['任','人','忍','認'],
+  'ぼう':['冒','防','坊','帽','棒','某','暴','貿','忘','望'],
+  'こ':  ['誇','子','古','呼','故','固','庫','個','湖','虎'],
+  'ほう':['報','法','方','放','訪','宝','砲','包','崩','豊'],
+};
+
+/* ══════════════════════════════════════════
+   共通状態
+══════════════════════════════════════════ */
+let qIdx = 0, score = 0, history = [];
+const $ = id => document.getElementById(id);
+
+function showScreen(id) {
+  const displayMap = {
+    'home-screen':  'flex',
+    'read-screen':  'block',
+    'write-screen': 'block',
+    'res-screen':   'flex',
+  };
+  ['home-screen','read-screen','write-screen','res-screen'].forEach(s => {
+    const el = $(s);
+    el.style.display = s === id ? displayMap[s] : 'none';
+  });
+  window.scrollTo(0, 0);
+}
+
+/* ══════════════════════════════════════════
+   ホーム
+══════════════════════════════════════════ */
+let activeQuestions = QUESTIONS;
+let wrongQuestions  = [];  // 前回の間違い問題リスト
+let currentMode     = '';
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function startMode(mode, list, doShuffle) {
+  currentMode = mode;
+  qIdx = 0; score = 0; history = [];
+  activeQuestions = doShuffle ? shuffle(list) : [...list];
+  if (mode === 'read')  { showScreen('read-screen');  loadReadQ(); }
+  else                  { showScreen('write-screen'); loadWriteQ(); }
+}
+
+function goHome() {
+  if (confirm('ホームに戻りますか？（途中の記録は残りません）')) {
+    showScreen('home-screen');
+  }
+}
+
+function updateRetryGroup() {
+  const n = wrongQuestions.length;
+  $('retry-group').classList.toggle('has-wrong', n > 0);
+  $('retry-badge').textContent = n + '問';
+}
+
+// ホームボタン群
+$('btn-read-order'  ).addEventListener('click', () => startMode('read',  QUESTIONS,     false));
+$('btn-read-shuffle').addEventListener('click', () => startMode('read',  QUESTIONS,     true));
+$('btn-write-order' ).addEventListener('click', () => startMode('write', QUESTIONS,     false));
+$('btn-write-shuffle').addEventListener('click',() => startMode('write', QUESTIONS,     true));
+$('btn-retry-order' ).addEventListener('click', () => startMode(currentMode||'read', wrongQuestions, false));
+$('btn-retry-shuffle').addEventListener('click',() => startMode(currentMode||'read', wrongQuestions, true));
+
+// 途中でホームへ
+$('r-home').addEventListener('click', goHome);
+$('w-home').addEventListener('click', goHome);
+
+// リザルト画面ボタン
+$('btn-home').addEventListener('click',  () => showScreen('home-screen'));
+$('btn-retry').addEventListener('click', () => startMode(currentMode, activeQuestions.map(q=>QUESTIONS.find(o=>o.no===q.no)), false));
+$('btn-retry-wrong').addEventListener('click', () => {
+  if (wrongQuestions.length > 0) startMode(currentMode, wrongQuestions, false);
+});
+
+/* ══════════════════════════════════════════
+   📖 読みモード
+══════════════════════════════════════════ */
+let rAnswered = false;
+
+function loadReadQ() {
+  const q = activeQuestions[qIdx];
+  rAnswered = false;
+
+  $('r-prog').textContent = `${qIdx + 1} / ${activeQuestions.length}`;
+  $('r-prog-fill').style.width = `${(qIdx / activeQuestions.length) * 100}%`;
+  $('r-hint').textContent = `問 ${q.no}`;
+
+  const raw = q.sentence.replace(/【(.+?)】/, '<span class="target">$1</span>');
+  $('r-sentence').innerHTML = `問${q.no}：${raw}`;
+
+  $('r-input').value = '';
+  $('r-input').disabled = false;
+  $('r-result').style.display = 'none';
+  $('r-result').className = 'result-box';
+  $('r-next-area').style.display = 'none';
+  $('r-check').style.display = '';
+  $('r-skip').style.display = '';
+
+  setTimeout(() => $('r-input').focus(), 300);
+}
+
+function checkRead() {
+  if (rAnswered) return;
+  const q = activeQuestions[qIdx];
+  const raw = $('r-input').value.trim();
+  // カタカナ→ひらがな変換
+  const val = raw.replace(/[ァ-ン]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
+  const ok = val === q.reading;
+
+  rAnswered = true;
+  $('r-input').disabled = true;
+  if (ok) score++;
+
+  const box = $('r-result');
+  box.style.display = 'block';
+  box.className = 'result-box ' + (ok ? 'correct' : 'wrong');
+  box.textContent = ok
+    ? `⭕ 正解！　${q.kanji}（${q.reading}）`
+    : `❌ 不正解。正解は「${q.reading}」（${q.kanji}）`;
+
+  history.push({ no: q.no, kanji: q.kanji, reading: q.reading, user: val || '（未入力）', ok });
+  $('r-check').style.display = 'none';
+  $('r-skip').style.display  = 'none';
+  $('r-next-area').style.display = '';
+}
+
+function skipRead() {
+  if (rAnswered) return;
+  const q = activeQuestions[qIdx];
+  rAnswered = true;
+  $('r-input').disabled = true;
+  history.push({ no: q.no, kanji: q.kanji, reading: q.reading, user: 'スキップ', ok: false });
+  const box = $('r-result');
+  box.style.display = 'block';
+  box.className = 'result-box wrong';
+  box.textContent = `→ スキップ。正解は「${q.reading}」（${q.kanji}）`;
+  $('r-check').style.display = 'none';
+  $('r-skip').style.display  = 'none';
+  $('r-next-area').style.display = '';
+}
+
+function nextRead() {
+  qIdx++;
+  if (qIdx >= activeQuestions.length) showResult();
+  else loadReadQ();
+}
+
+$('r-check').addEventListener('click', checkRead);
+$('r-skip').addEventListener('click',  skipRead);
+$('r-next').addEventListener('click',  nextRead);
+$('r-input').addEventListener('keydown', e => { if (e.key === 'Enter') checkRead(); });
+
+/* ══════════════════════════════════════════
+   ✍️ 手書きモード
+══════════════════════════════════════════ */
+let wAnswered = false;
+let slotAnswers = [], slotCtx = [], slotCvs = [], slotWraps = [];
+let drawing = false, lx = 0, ly = 0;
+
+function loadWriteQ() {
+  const q = activeQuestions[qIdx];
+  wAnswered = false;
+  slotAnswers = Array(q.kanji.length).fill('');
+  slotCvs = []; slotCtx = []; slotWraps = [];
+
+  $('w-prog').textContent = `${qIdx + 1} / ${activeQuestions.length}`;
+  $('w-prog-fill').style.width = `${(qIdx / activeQuestions.length) * 100}%`;
+
+  const raw = q.sentence.replace(/【(.+?)】/, '<span class="target">$1</span>');
+  $('w-sentence').innerHTML = `問${q.no}：${raw}`;
+
+  $('w-judge').style.display = 'none';
+  $('w-judge').className = 'judge-box';
+  $('w-action').disabled = true;
+  $('w-action').style.display = '';
+  $('w-skip').style.display = '';
+  $('w-next').style.display = 'none';
+
+  buildSlots(q);
+}
+
+function buildSlots(q) {
+  const list = $('slots-list');
+  list.innerHTML = '';
+
+  q.kanji.split('').forEach((_, i) => {
+    const block = document.createElement('div');
+    block.className = 'char-block';
+
+    const lbl = document.createElement('div');
+    lbl.className = 'kana-label';
+    lbl.textContent = q.kanas[i] || '';
+    block.appendChild(lbl);
+
+    const wrap = document.createElement('div');
+    wrap.className = 'slot-wrap';
+    wrap.dataset.i = i;
+
+    const cvs = document.createElement('canvas');
+    wrap.appendChild(cvs);
+
+    const ov = document.createElement('div');
+    ov.className = 'answer-overlay';
+    ov.id = 'ov-' + i;
+    wrap.appendChild(ov);
+
+    block.appendChild(wrap);
+
+    const clr = document.createElement('button');
+    clr.className = 'slot-clr';
+    clr.textContent = '消す';
+    clr.dataset.i = i;
+    block.appendChild(clr);
+
+    const ra = document.createElement('div');
+    ra.className = 'reading-area';
+
+    const rl = document.createElement('div');
+    rl.className = 'reading-label';
+    rl.textContent = '↓ 候補から選んでください';
+    ra.appendChild(rl);
+
+    const inp = document.createElement('input');
+    inp.className = 'reading-input';
+    inp.type = 'text';
+    inp.inputMode = 'hiragana';
+    inp.autocomplete = 'off';
+    inp.autocorrect = 'off';
+    inp.autocapitalize = 'none';
+    inp.spellcheck = false;
+    inp.placeholder = `例：${q.kanas[i]}`;
+    inp.dataset.i = i;
+    ra.appendChild(inp);
+
+    const cr = document.createElement('div');
+    cr.className = 'cand-row';
+    cr.id = 'cand-row-' + i;
+    ra.appendChild(cr);
+
+    block.appendChild(ra);
+    list.appendChild(block);
+
+    slotWraps.push(wrap);
+    slotCvs.push(cvs);
+
+    inp.addEventListener('input', () => onReadingInput(inp, i));
+    inp.addEventListener('compositionend', () => onReadingInput(inp, i));
+  });
+
+  /* 消すボタン */
+  list.addEventListener('click', e => {
+    const cb = e.target.closest('.slot-clr');
+    if (!cb || wAnswered) return;
+    const i = +cb.dataset.i;
+    slotAnswers[i] = '';
+    drawLeader(i);
+    const inp = list.querySelectorAll('.reading-input')[i];
+    if (inp) { inp.value = activeQuestions[qIdx].kanas[i]; onReadingInput(inp, i); }
+    updateWActionBtn();
+  });
+
+  /* canvas 初期化 */
+  requestAnimationFrame(() => {
+    q.kanji.split('').forEach((_, i) => {
+      const cvs = slotCvs[i];
+      const w = cvs.parentElement.clientWidth || Math.round(window.innerWidth - 108);
+      cvs.width = w; cvs.height = w;
+      const c = cvs.getContext('2d');
+      slotCtx.push(c);
+      drawLeader(i);
+      bindCanvas(cvs, i);
+      const inp = list.querySelectorAll('.reading-input')[i];
+      if (inp) { inp.value = q.kanas[i]; onReadingInput(inp, i); }
+    });
+  });
+}
+
+/* リーダー線描画 */
+function drawLeader(i) {
+  const c = slotCtx[i], cv = slotCvs[i];
+  if (!c) return;
+  const w = cv.width, h = cv.height;
+  c.fillStyle = '#fffef9';
+  c.fillRect(0, 0, w, h);
+  c.save();
+  c.strokeStyle = 'rgba(195,182,162,0.5)';
+  c.lineWidth = 1; c.setLineDash([]);
+  c.beginPath(); c.moveTo(w/2, 0); c.lineTo(w/2, h); c.stroke();
+  c.beginPath(); c.moveTo(0, h/2); c.lineTo(w, h/2); c.stroke();
+  c.strokeStyle = 'rgba(195,182,162,0.3)';
+  c.setLineDash([5, 8]);
+  c.beginPath(); c.moveTo(0, 0); c.lineTo(w, h); c.stroke();
+  c.beginPath(); c.moveTo(w, 0); c.lineTo(0, h); c.stroke();
+  c.restore();
+}
+
+/* 選択文字バッジ */
+function drawPickedBadge(i, ch) {
+  const cv = slotCvs[i], c = slotCtx[i];
+  if (!c) return;
+  const w = cv.width;
+  const sz  = Math.round(w * 0.30);
+  const pad = Math.round(w * 0.03);
+  const bx  = w - sz - pad * 4;
+  const by  = w - sz - pad * 4;
+  c.save();
+  c.fillStyle = 'rgba(37,99,168,0.10)';
+  roundRect(c, bx-4, by-4, sz+8, sz+8, 8); c.fill();
+  c.strokeStyle = 'rgba(37,99,168,0.40)';
+  c.lineWidth = 1.5; c.setLineDash([]);
+  roundRect(c, bx-4, by-4, sz+8, sz+8, 8); c.stroke();
+  c.font = `bold ${sz}px 'Hiragino Sans', sans-serif`;
+  c.fillStyle = '#2563a8';
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText(ch, bx + sz/2, by + sz/2);
+  c.restore();
+}
+
+function roundRect(c, x, y, w, h, r) {
+  c.beginPath();
+  c.moveTo(x+r, y);
+  c.lineTo(x+w-r, y); c.arcTo(x+w, y, x+w, y+r, r);
+  c.lineTo(x+w, y+h-r); c.arcTo(x+w, y+h, x+w-r, y+h, r);
+  c.lineTo(x+r, y+h); c.arcTo(x, y+h, x, y+h-r, r);
+  c.lineTo(x, y+r); c.arcTo(x, y, x+r, y, r);
+  c.closePath();
+}
+
+/* タッチ操作 */
+function bindCanvas(cvs, i) {
+  cvs.addEventListener('touchstart', e => { e.preventDefault(); if (wAnswered) return; startD(getP(e, cvs), i); }, { passive: false });
+  cvs.addEventListener('touchmove',  e => { e.preventDefault(); if (wAnswered) return; moveD(getP(e, cvs), i); }, { passive: false });
+  cvs.addEventListener('touchend',   e => { e.preventDefault(); drawing = false; }, { passive: false });
+  cvs.addEventListener('mousedown',  e => { if (wAnswered) return; startD(getP(e, cvs), i); });
+  cvs.addEventListener('mousemove',  e => { if (!drawing || wAnswered) return; moveD(getP(e, cvs), i); });
+  cvs.addEventListener('mouseup',    () => { drawing = false; });
+}
+function getP(e, cvs) {
+  const r = cvs.getBoundingClientRect();
+  const s = e.touches ? e.touches[0] : e;
+  return { x: (s.clientX - r.left) * (cvs.width / r.width), y: (s.clientY - r.top) * (cvs.height / r.height) };
+}
+function startD(p, i) {
+  drawing = true; lx = p.x; ly = p.y;
+  const c = slotCtx[i];
+  c.beginPath(); c.arc(p.x, p.y, 3, 0, Math.PI*2); c.fillStyle = '#1c1c2e'; c.fill();
+}
+function moveD(p, i) {
+  if (!drawing) return;
+  const c = slotCtx[i];
+  c.strokeStyle = '#1c1c2e'; c.lineWidth = 5; c.lineCap = 'round'; c.lineJoin = 'round';
+  c.beginPath(); c.moveTo(lx, ly); c.lineTo(p.x, p.y); c.stroke();
+  lx = p.x; ly = p.y;
+}
+
+/* 候補生成 */
+function onReadingInput(inp, i) {
+  const val = inp.value.trim();
+  const cr = $('cand-row-' + i);
+  cr.innerHTML = '';
+  if (!val) return;
+
+  const cands = [];
+  Object.keys(KANA2KANJI).forEach(k => {
+    if (k === val || val.startsWith(k) || k.startsWith(val)) {
+      KANA2KANJI[k].forEach(ch => { if (!cands.includes(ch)) cands.push(ch); });
+    }
+  });
+  if (/[^\u3041-\u3096ー]/.test(val)) {
+    val.split('').forEach(ch => { if (!cands.includes(ch)) cands.unshift(ch); });
+  }
+
+  if (cands.length === 0) {
+    cr.innerHTML = '<span style="color:var(--muted);font-size:13px;">候補なし。読みを入力してください。</span>';
+    return;
+  }
+  cands.slice(0, 8).forEach(ch => {
+    const btn = document.createElement('button');
+    btn.className = 'cand-btn';
+    btn.textContent = ch;
+    btn.addEventListener('click', () => pick(ch, i, inp, btn));
+    cr.appendChild(btn);
+  });
+}
+
+function pick(ch, i, inp, btn) {
+  $('cand-row-' + i).querySelectorAll('.cand-btn').forEach(b => b.classList.remove('picked'));
+  btn.classList.add('picked');
+  slotAnswers[i] = ch;
+  inp.value = ch;
+  drawPickedBadge(i, ch);
+  updateWActionBtn();
+}
+
+function updateWActionBtn() {
+  $('w-action').disabled = !slotAnswers.every(s => s !== '');
+}
+
+/* 判定 */
+$('w-action').addEventListener('click', () => { if (!wAnswered) judgeWrite(); });
+$('w-skip').addEventListener('click', skipWrite);
+$('w-next').addEventListener('click', nextWrite);
+
+function judgeWrite() {
+  if (wAnswered) return;
+  const q = activeQuestions[qIdx];
+  const ans = slotAnswers.join('');
+  wAnswered = true;
+  const ok = ans === q.kanji;
+  if (ok) score++;
+
+  q.kanji.split('').forEach((ch, i) => {
+    const charOk = slotAnswers[i] === ch;
+    slotWraps[i].classList.add(charOk ? 'correct' : 'wrong');
+    const ov = $('ov-' + i);
+    ov.textContent = ch;
+    ov.className = 'answer-overlay ' + (charOk ? 'correct' : 'wrong');
+  });
+
+  const box = $('w-judge');
+  box.style.display = 'block';
+  box.className = 'judge-box ' + (ok ? 'correct' : 'wrong');
+  box.textContent = ok
+    ? `⭕ 正解！　${q.kanji}（${q.reading}）`
+    : `❌ 不正解。正解は「${q.kanji}」（${q.reading}）`;
+
+  history.push({ no: q.no, kanji: q.kanji, reading: q.reading, user: ans || 'なし', ok });
+  $('w-action').style.display = 'none';
+  $('w-skip').style.display   = 'none';
+  $('w-next').style.display   = '';
+}
+
+function skipWrite() {
+  const q = activeQuestions[qIdx];
+  slotAnswers = Array(q.kanji.length).fill('');
+  wAnswered = true;
+  q.kanji.split('').forEach((ch, i) => {
+    slotWraps[i]?.classList.add('wrong');
+    const ov = $('ov-' + i);
+    if (ov) { ov.textContent = ch; ov.className = 'answer-overlay wrong'; }
+  });
+  const box = $('w-judge');
+  box.style.display = 'block';
+  box.className = 'judge-box wrong';
+  box.textContent = `→ スキップ。正解は「${q.kanji}」（${q.reading}）`;
+  history.push({ no: q.no, kanji: q.kanji, reading: q.reading, user: 'スキップ', ok: false });
+  $('w-action').style.display = 'none';
+  $('w-skip').style.display   = 'none';
+  $('w-next').style.display   = '';
+}
+
+function nextWrite() {
+  qIdx++;
+  if (qIdx >= activeQuestions.length) showResult();
+  else loadWriteQ();
+}
+
+/* ══════════════════════════════════════════
+   リザルト
+══════════════════════════════════════════ */
+function showResult() {
+  // 間違い問題を保存（次回の解き直しモード用）
+  wrongQuestions = history.filter(a => !a.ok)
+    .map(a => QUESTIONS.find(q => q.no === a.no)).filter(Boolean);
+  updateRetryGroup();
+
+  showScreen('res-screen');
+  const t = activeQuestions.length;
+  $('res-emoji').textContent = score === t ? '🎉' : score >= t * .7 ? '👏' : '💪';
+  $('res-ttl').textContent   = score === t ? '全問正解！' : 'おつかれさま！';
+  $('res-num').textContent = score;
+  $('res-den').textContent = t;
+  // 間違えた問題ボタンの有効・無効
+  const wrongCount = wrongQuestions.length;
+  const wb = $('btn-retry-wrong');
+  wb.disabled = wrongCount === 0;
+  wb.textContent = wrongCount > 0 ? `❌ 間違えた${wrongCount}問をもう一度` : '❌ 間違いなし！';
+
+  const list = $('res-list');
+  list.innerHTML = '';
+  history.forEach(a => {
+    const d = document.createElement('div');
+    d.className = 'res-item';
+    d.innerHTML = `
+      <div class="res-mark">${a.ok ? '⭕' : '❌'}</div>
+      <div class="res-info">
+        <div class="res-kanji">${a.kanji}</div>
+        <div class="res-read">${a.reading}</div>
+      </div>
+      ${!a.ok ? `<div class="res-user">${a.user}</div>` : ''}
+    `;
+    list.appendChild(d);
+  });
+}
+
+/* 初期表示 */
+updateRetryGroup();
+showScreen('home-screen');
+
+})();
+</script>
+</body>
+</html>
