@@ -617,7 +617,7 @@ function loadWriteQ() {
   $('w-prog').textContent = `${qIdx + 1} / ${activeQuestions.length}`;
   $('w-prog-fill').style.width = `${(qIdx / activeQuestions.length) * 100}%`;
 
-  const raw = q.sentence.replace(/【(.+?)】/, '<span class="target">$1</span>');
+  const raw = q.sentence.replace(/【.+?】/, `<span class="target">${q.reading}</span>`);
   $('w-sentence').innerHTML = `問${q.no}：${raw}`;
 
   $('w-judge').style.display = 'none';
@@ -878,7 +878,7 @@ function judgeWrite() {
   history.push({ no: q.no, kanji: q.kanji, reading: q.reading, user: ans || 'なし', ok });
   $('w-action').style.display = 'none';
   $('w-skip').style.display   = 'none';
-  $('w-next').style.display   = '';
+  $('w-next').style.display   = 'block';
 }
 
 function skipWrite() {
@@ -897,7 +897,7 @@ function skipWrite() {
   history.push({ no: q.no, kanji: q.kanji, reading: q.reading, user: 'スキップ', ok: false });
   $('w-action').style.display = 'none';
   $('w-skip').style.display   = 'none';
-  $('w-next').style.display   = '';
+  $('w-next').style.display   = 'block';
 }
 
 function nextWrite() {
